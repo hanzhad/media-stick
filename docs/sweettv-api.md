@@ -151,10 +151,11 @@ Request fields:
 - `episode_id`: `int` (optional, for series episodes)
 
 Response tree:
-- `status`: `str`
-- `scheme`: `str` (`"HTTP_HLS"` or `"HTTP_DASH"`)
-- `license_url`: `str`
-- `http_stream`: `{host: {address: str}, url: str}` (either absolute `https://` URL or path joined to `https://{host.address}{url}`)
+- `status`: `str` (`"OK"`)
+- `url`: `str` (live response top-level stream URL; legacy/optional `http_stream`: `{host: {address: str}, url: str}`)
+- `link_type`: `str` (`"HLS"` or `"DASH"`; legacy/optional `scheme`: `"HTTP_HLS"` / `"HTTP_DASH"`)
+- `thumbnails`: `{image_url: str, playlist_url: str, interval: int, cols: int, rows: int}`
+- `license_url`: `str` (optional Widevine license URL)
 
 ### `SearchService/Search.json`
 

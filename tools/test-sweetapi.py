@@ -998,6 +998,29 @@ class VodAndCatalog(unittest.TestCase):
         self.assertEqual(get_link_call["body"]["episode_id"], 101)
         self.assertEqual(get_link_call["body"]["video_quality_id"], 1)
 
+    def test_vod_link_accepts_live_top_level_url_and_link_type(self):
+        hls_reply = {
+            "status": "OK",
+            "url": "https://vodc6eu.sweet.tv/vod/3592/master.m3u8",
+            "link_type": "HLS",
+        }
+        c_hls, _ = client(reply(hls_reply))
+        res_hls = api.vod_link(3592, owner_id=70, quality="1080p", client=c_hls, tr=ENGLISH)
+        self.assertTrue(res_hls["ok"])
+        self.assertEqual(res_hls["url"], "https://vodc6eu.sweet.tv/vod/3592/master.m3u8")
+        self.assertEqual(res_hls["protocol"], "hls")
+
+        dash_reply = {
+            "status": "OK",
+            "url": "http://vodc6eu.sweet.tv/vod/3592/manifest.mpd",
+            "link_type": "DASH",
+        }
+        c_dash, _ = client(reply(dash_reply))
+        res_dash = api.vod_link(3592, owner_id=70, quality="1080p", client=c_dash, tr=ENGLISH)
+        self.assertTrue(res_dash["ok"])
+        self.assertEqual(res_dash["url"], "https://vodc6eu.sweet.tv/vod/3592/manifest.mpd")
+        self.assertEqual(res_dash["protocol"], "mpd")
+
     def test_top_search_and_search_mark_playable_movies_preserve_image_and_hide_uhd(self):
         c, sender = client(reply(TOP))
         res = api.top_search(MAP, now=NOW, quality="1080p", client=c, tr=ENGLISH)

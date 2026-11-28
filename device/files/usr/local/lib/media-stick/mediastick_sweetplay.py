@@ -336,6 +336,9 @@ def _extract_stream_candidates(doc: dict) -> list[tuple[str, str]]:
     raw_entries = []
     if isinstance(doc.get("http_stream"), dict):
         raw_entries.append(doc["http_stream"])
+    top_url = doc.get("url")
+    if isinstance(top_url, str) and top_url.strip().startswith(("http://", "https://")):
+        raw_entries.append(top_url.strip())
     for list_key in ("mirrors", "http_streams", "streams"):
         items = doc.get(list_key)
         if isinstance(items, list):
@@ -377,7 +380,7 @@ def _pick_candidate(candidates: list[tuple[str, str]], exclude_hosts) -> tuple[s
 
 
 def _format_drm(doc: dict, stream_url: str) -> tuple[str, str | None, str]:
-    scheme = str(doc.get("scheme") or "").upper()
+    scheme = str(doc.get("scheme") or doc.get("link_type") or "").upper()
     path_lower = stream_url.split("?", 1)[0].lower()
     protocol = "mpd" if ("DASH" in scheme or path_lower.endswith(".mpd")) else "hls"
 
@@ -533,6 +536,10 @@ def open_vod(
     host, stream_url = _pick_candidate(candidates, exclude_hosts)
     protocol, drm, license_url = _format_drm(doc, stream_url)
     thumbs_url = str(doc.get("thumbnails_playlist_url") or "").strip()
+    thumbs_obj = doc.get("thumbnails")
+    thumbnails = parse_thumbnails_spec(thumbs_obj) if isinstance(thumbs_obj, dict) else None
+    if not thumbs_url and isinstance(thumbs_obj, dict):
+        thumbs_url = str(thumbs_obj.get("playlist_url") or "").strip()
     return {
         "ok": True,
         "stream_url": stream_url,
@@ -542,6 +549,7 @@ def open_vod(
         "drm": drm,
         "license_url": license_url,
         "thumbnails_playlist_url": thumbs_url,
+        "thumbnails": thumbnails,
         "title": title,
         "duration": duration,
     }
@@ -1433,7 +1441,7 @@ def parse_thumbnails_spec(raw, base_url: str = "") -> dict | None:
         return None
 
     rows = _positive_int(doc.get("rows"))
-    columns = _positive_int(doc.get("columns"))
+    columns = _positive_int(doc.get("columns") or doc.get("cols"))
     interval = _positive_int(doc.get("interval"))
     if not (rows and columns and interval):
         return None

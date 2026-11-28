@@ -1996,15 +1996,18 @@ def vod_link(movie_id, episode_id=None, owner_id=0, quality="1080p", client=None
 
     hs = reply.data.get("http_stream") if isinstance(reply.data.get("http_stream"), dict) else {}
     host = hs.get("host", {}).get("address") if isinstance(hs.get("host"), dict) else ""
-    path = str(hs.get("url") or "")
+    path = str(hs.get("url") or "").strip()
+    top_url = str(reply.data.get("url") or "").strip()
     if path.startswith(("http://", "https://")):
-        stream_url = path
+        stream_url = "https://" + path[7:] if path.startswith("http://") else path
     elif host and path:
         stream_url = "https://%s%s" % (host, path if path.startswith("/") else "/" + path)
+    elif top_url.startswith(("http://", "https://")):
+        stream_url = "https://" + top_url[7:] if top_url.startswith("http://") else top_url
     else:
         return _failure("service", tr)
 
-    scheme = str(reply.data.get("scheme") or "").upper()
+    scheme = str(reply.data.get("scheme") or reply.data.get("link_type") or "").upper()
     protocol = "mpd" if ("DASH" in scheme or ".mpd" in stream_url.lower()) else "hls"
     return {
         "ok": True,

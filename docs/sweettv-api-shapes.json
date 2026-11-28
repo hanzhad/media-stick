@@ -6,7 +6,9 @@
   "endpoints": {
     "TvService/GetChannels.json": {
       "request": {
-        "channels": ["int"],
+        "channels": [
+          "int"
+        ],
         "epg_current_time": "int",
         "epg_limit_prev": "int",
         "epg_limit_next": "int",
@@ -37,7 +39,9 @@
             "icon_url": "str",
             "icon_v2_url": "str",
             "banner_url": "str",
-            "category": ["int"],
+            "category": [
+              "int"
+            ],
             "catchup": "bool",
             "catchup_duration": "int",
             "epg_days_past": "int",
@@ -71,7 +75,9 @@
     },
     "TvService/GetEpgRecords.json": {
       "request": {
-        "id_list": ["int"],
+        "id_list": [
+          "int"
+        ],
         "image_type": "int",
         "need_extended_info": "bool"
       },
@@ -135,14 +141,18 @@
             "id": "int",
             "type": "str",
             "title": "str",
-            "id_list": ["int"]
+            "id_list": [
+              "int"
+            ]
           }
         ]
       }
     },
     "MovieService/GetCollectionInfo.json": {
       "request": {
-        "id_list": ["int"],
+        "id_list": [
+          "int"
+        ],
         "need_translations": "bool"
       },
       "response": {
@@ -164,7 +174,9 @@
                 "original_poster_url": "str"
               }
             ],
-            "secondary_id_list": ["int"]
+            "secondary_id_list": [
+              "int"
+            ]
           }
         ]
       }
@@ -175,12 +187,16 @@
       },
       "response": {
         "status": "str",
-        "movies": ["int"]
+        "movies": [
+          "int"
+        ]
       }
     },
     "MovieService/GetMovieInfo.json": {
       "request": {
-        "movies": ["int"],
+        "movies": [
+          "int"
+        ],
         "limit": "int",
         "offset": "int",
         "sort_mode_id": "int",
@@ -199,8 +215,12 @@
             "rating_imdb": "float",
             "age_limit": "str",
             "age_rating": "str",
-            "genres": ["int"],
-            "countries": ["int|str"],
+            "genres": [
+              "int"
+            ],
+            "countries": [
+              "int|str"
+            ],
             "poster_url": "str",
             "original_poster_url": "str",
             "banner_url": "str",
@@ -212,7 +232,9 @@
                 "preferred": "bool"
               }
             ],
-            "owners": ["int"],
+            "owners": [
+              "int"
+            ],
             "available": "bool",
             "availability_info": {
               "available": "bool"
@@ -220,7 +242,9 @@
             "watch_info": {
               "position": "int"
             },
-            "playable_episode_ids": ["int"],
+            "playable_episode_ids": [
+              "int"
+            ],
             "seasons": [
               {
                 "id": "int",
@@ -257,13 +281,14 @@
       },
       "response": {
         "status": "str",
-        "scheme": "str",
-        "license_url": "str",
-        "http_stream": {
-          "host": {
-            "address": "str"
-          },
-          "url": "str"
+        "url": "str",
+        "link_type": "str",
+        "thumbnails": {
+          "image_url": "str",
+          "playlist_url": "str",
+          "interval": "int",
+          "cols": "int",
+          "rows": "int"
         }
       }
     },
@@ -285,9 +310,15 @@
             "time_start": "int|str",
             "time_stop": "int|str",
             "image_url": "str",
-            "genres": ["int"],
-            "category": ["int"],
-            "categories": ["int"],
+            "genres": [
+              "int"
+            ],
+            "category": [
+              "int"
+            ],
+            "categories": [
+              "int"
+            ],
             "is_serial": "bool",
             "seasons_count": "int",
             "available": "bool",
@@ -309,7 +340,9 @@
             "text": "str",
             "year": "int",
             "genres": "str|list",
-            "category": ["int"],
+            "category": [
+              "int"
+            ],
             "image_url": "str",
             "availability_info": {
               "available": "bool"
