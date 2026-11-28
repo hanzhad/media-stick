@@ -410,6 +410,55 @@ class TestStreamResolutionAndDemuxer(unittest.TestCase):
         self.assertEqual(v2["stream_url"], "https://vod2.sweet.tv/vod/9558/101/index.m3u8")
         self.assertEqual(v1["thumbnails_playlist_url"], "https://thumbs.sweet.tv/vod/9558/101.json")
 
+    def test_open_vod_parses_live_top_level_url_link_type_and_inline_thumbnails(self):
+        sp = _require_sweetplay(self)
+
+        def fake_hls(url, headers, payload, timeout):
+            return 200, json.dumps(
+                {
+                    "status": "OK",
+                    "url": "https://vodc6eu.sweet.tv/vod/3592/master.m3u8",
+                    "link_type": "HLS",
+                    "thumbnails": {
+                        "image_url": "http://static.sweet.tv/thumbnails/13680/sheet.jpg",
+                        "playlist_url": "http://static.sweet.tv/thumbnails/13680/sheet.vtt",
+                        "interval": 30,
+                        "cols": 13,
+                        "rows": 14,
+                    },
+                }
+            ).encode("utf-8")
+
+        res_hls = sp.open_vod(3592, owner_id=70, quality="1080p", bearer="Bearer t", send=fake_hls)
+        self.assertTrue(res_hls["ok"])
+        self.assertEqual(res_hls["stream_url"], "https://vodc6eu.sweet.tv/vod/3592/master.m3u8")
+        self.assertEqual(res_hls["host"], "vodc6eu.sweet.tv")
+        self.assertEqual(res_hls["protocol"], "hls")
+        self.assertEqual(
+            res_hls["thumbnails"],
+            {
+                "rows": 14,
+                "columns": 13,
+                "interval": 30,
+                "sheets": ["https://static.sweet.tv/thumbnails/13680/sheet.jpg"],
+            },
+        )
+        self.assertEqual(res_hls["thumbnails_playlist_url"], "http://static.sweet.tv/thumbnails/13680/sheet.vtt")
+
+        def fake_dash(url, headers, payload, timeout):
+            return 200, json.dumps(
+                {
+                    "status": "OK",
+                    "url": "https://vodc6eu.sweet.tv/vod/3592/manifest.mpd",
+                    "link_type": "DASH",
+                }
+            ).encode("utf-8")
+
+        res_dash = sp.open_vod(3592, owner_id=70, quality="1080p", bearer="Bearer t", send=fake_dash)
+        self.assertTrue(res_dash["ok"])
+        self.assertEqual(res_dash["protocol"], "mpd")
+        self.assertIsNone(res_dash["thumbnails"])
+
     def test_select_demuxer_combinatoric_rules_and_quality_cap(self):
         sp = _require_sweetplay(self)
         hls_stream = {"stream_url": "https://cdn.sweet.tv/s/index.m3u8", "protocol": "hls", "drm": None, "license_url": ""}
@@ -1810,6 +1859,53 @@ class TestResidentSweetPlayerControllerAndHomeService(unittest.TestCase):
                 "inputstream.adaptive.max_resolution",
             ):
                 self.assertNotIn(cap_key, unlim_props)
+
+    def test_vod_session_uses_inline_thumbnails_without_extra_http_fetch(self):
+        import mediastick_resume as ms_resume
+        import mediastick_signin as signin
+
+        sp, ctrl = self._make_controller()
+        calls = []
+
+        def fake_vod_send(url, headers, payload, timeout):
+            calls.append(url)
+            if url.endswith("MovieService/GetLink.json"):
+                return 200, json.dumps(
+                    {
+                        "status": "OK",
+                        "url": "https://vodc6eu.sweet.tv/vod/3592/master.m3u8",
+                        "link_type": "HLS",
+                        "thumbnails": {
+                            "image_url": "http://static.sweet.tv/thumbnails/13680/sheet.jpg",
+                            "playlist_url": "http://static.sweet.tv/thumbnails/13680/sheet.vtt",
+                            "interval": 30,
+                            "cols": 13,
+                            "rows": 14,
+                        },
+                    }
+                ).encode("utf-8")
+            raise AssertionError(f"Unexpected extra fetch: {url}")
+
+        ctrl._send = fake_vod_send
+        with (
+            mock.patch.object(signin, "sweettv_setting", return_value="Bearer test-tok"),
+            mock.patch.object(ms_resume, "read_quality", return_value="1080p"),
+        ):
+            ok = ctrl.handle_play(
+                sp.build_play_notify("vod", movie_id="3592", owner_id=70, title="Люди в черном 2")["params"]["data"]
+            )
+        self.assertTrue(ok)
+        self.assertEqual(calls, ["https://api.sweet.tv/MovieService/GetLink.json"])
+        sess = sp.read_active_session(self.session_path)
+        self.assertEqual(
+            sess["thumbnails"],
+            {
+                "rows": 14,
+                "columns": 13,
+                "interval": 30,
+                "sheets": ["https://static.sweet.tv/thumbnails/13680/sheet.jpg"],
+            },
+        )
 
 
 class TestKodi21TuningConfig(unittest.TestCase):

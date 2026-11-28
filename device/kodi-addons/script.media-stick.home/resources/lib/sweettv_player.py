@@ -405,8 +405,11 @@ class SweetPlayerController(_PlayerBase):
             return False
 
         thumbs = None
-        if not is_preview and res.get("thumbnails_playlist_url"):
-            thumbs = sp.fetch_thumbnails_spec(res["thumbnails_playlist_url"], send=self._send)
+        if not is_preview:
+            if isinstance(res.get("thumbnails"), dict):
+                thumbs = res["thumbnails"]
+            elif res.get("thumbnails_playlist_url"):
+                thumbs = sp.fetch_thumbnails_spec(res["thumbnails_playlist_url"], send=self._send)
 
         if sp.is_finished_hls_archive(res, kind=kind, slot_stop=slot_stop, now=now_i):
             resolved_url = sp.resolve_hls_variant(res["stream_url"], quality=quality, send=self._send)
