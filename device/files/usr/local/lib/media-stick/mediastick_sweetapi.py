@@ -280,8 +280,7 @@ def _other_row(item, kind, channels, quality="1080p"):
     img = https(item.get("image_url"))
     subtext = _clean(item.get("subtext"))
     if kind == "movie":
-        avail_info = item.get("availability_info")
-        avail = (not isinstance(avail_info, dict) or avail_info.get("available") is not False) and item.get("available") is not False
+        avail = _movie_available(item)
         vod_url = ml.vod_url(ident, None, 0) if avail else ""
         genres = item.get("genres") if isinstance(item.get("genres"), list) else ()
         is_series = bool(
@@ -845,10 +844,34 @@ def owner_of(movie) -> int:
 def _movie_available(movie) -> bool:
     if not isinstance(movie, dict):
         return False
+    if movie.get("available") is False:
+        return False
+    if "TVOD" in str(movie.get("accessibility_model") or "").upper():
+        return False
     avail = movie.get("availability_info")
     if isinstance(avail, dict) and avail.get("available") is False:
         return False
-    return movie.get("available") is not False
+    if isinstance(avail, str) and avail.strip():
+        return False
+    return True
+
+
+def _is_series_movie_info(movie) -> bool:
+    if not isinstance(movie, dict):
+        return False
+    if movie.get("is_serial") is True:
+        return True
+    if (_num(movie.get("seasons_count")) or 0) > 0:
+        return True
+    if isinstance(movie.get("seasons"), list) and bool(movie["seasons"]):
+        return True
+    if isinstance(movie.get("playable_episode_ids"), list) and bool(movie["playable_episode_ids"]):
+        return True
+    if 1 in [_num(g) for g in (movie.get("genres") or ())]:
+        return True
+    if movie.get("accessibility_model") and not movie.get("video_quality"):
+        return True
+    return False
 
 
 def _movie_card(movie):
@@ -860,6 +883,7 @@ def _movie_card(movie):
     banner = _hq_url(movie.get("banner_url") or movie.get("original_banner_url") or movie.get("horizontal_poster_url") or poster)
     wide_art = _hq_url(movie.get("horizontal_poster_url")) or banner
     released = movie.get("released") is not False
+    avail = _movie_available(movie)
     genres = [g for g in (_num(x) for x in (movie.get("genres") or ())) if g is not None]
     imdb_raw = movie.get("rating_imdb")
     imdb = float(imdb_raw) if isinstance(imdb_raw, (int, float)) and not isinstance(imdb_raw, bool) else 0.0
@@ -878,8 +902,8 @@ def _movie_card(movie):
         "age_rating": _clean(str(movie.get("age_limit") or movie.get("age_rating") or ""), 16),
         "countries": [_clean(str(x), 48) for x in (movie.get("countries") or ()) if _clean(str(x), 48)],
         "released": released,
-        "vod_url": ml.vod_url(mid, None, owner_id) if released else "",
-        "available": True,
+        "vod_url": ml.vod_url(mid, None, owner_id) if (released and avail) else "",
+        "available": avail,
     }
 
 
@@ -1008,14 +1032,13 @@ def catalog_page(section, genre_id=0, sort_mode_id=1, offset=0, limit=30, qualit
                 if cached is not None:
                     return cached
             return _failure(err, tr)
-        if target_gid == 61:
-            exclude = set()
-            for ex_gid in (1, 3):
-                ex_ids, ex_err = _genre_movie_ids(c, ex_gid)
-                if not ex_err and ex_ids:
-                    exclude.update(ex_ids)
-            if exclude:
-                id_list = [x for x in id_list if x not in exclude]
+        exclude = set()
+        for ex_gid in (1, 3):
+            ex_ids, ex_err = _genre_movie_ids(c, ex_gid)
+            if not ex_err and ex_ids:
+                exclude.update(ex_ids)
+        if exclude:
+            id_list = [x for x in id_list if x not in exclude]
 
     total = len(id_list)
     cursor = offset
@@ -1066,6 +1089,8 @@ def catalog_page(section, genre_id=0, sort_mode_id=1, offset=0, limit=30, qualit
             consumed = idx + 1
             m = by_id.get(raw_id)
             if not m or not _movie_available(m):
+                continue
+            if section != "series" and _is_series_movie_info(m):
                 continue
             card = _movie_card(m)
             if not card:
@@ -1639,6 +1664,7 @@ def _vod_detail_from_cache(cached, mid, local, favs):
         "resume": m_resume,
         "watched": m_watched,
         "released": released,
+        "available": bool(cached.get("available", True)),
         "vod_url": str(cached.get("vod_url") or "") if released else "",
         "seasons": seasons,
         "next_up": resolve_next_up(seasons=seasons) if seasons else None,
@@ -1734,7 +1760,8 @@ def vod_detail(movie_id, local=None, favs=None, client=None, tr=None, store=None
         "resume": m_resume,
         "watched": m_watched,
         "released": card["released"],
-        "vod_url": card["vod_url"] if card["released"] else "",
+        "available": card["available"],
+        "vod_url": card["vod_url"] if (card["released"] and card["available"]) else "",
         "seasons": seasons,
         "next_up": resolve_next_up(seasons=seasons) if seasons else None,
     }

@@ -325,6 +325,9 @@ def _post_uncached(
     for field in ("result", "status"):
         val = doc.get(field)
         if isinstance(val, str) and val not in ("OK", ""):
+            low = val.lower()
+            if any(tok in low for tok in ("unavailable", "subscription", "purchase")):
+                return False, doc, "unavailable"
             return False, doc, "service"
     return True, doc, ""
 

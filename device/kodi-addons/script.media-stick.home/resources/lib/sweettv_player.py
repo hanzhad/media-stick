@@ -328,6 +328,33 @@ class SweetPlayerController(_PlayerBase):
 
     # ---- opening, seeking, rollover, and failover -----------------------------
 
+    def _notify_open_error(self, error_code: str) -> None:
+        """Show a localized warning notification when non-preview stream open fails."""
+        msgids = {
+            "unavailable": "Not included in your SWEET.TV subscription.",
+            "auth": "SWEET.TV does not accept the sign-in. Sign in again.",
+            "network": "SWEET.TV did not answer. Check the internet connection.",
+        }
+        msgid = msgids.get(error_code, "Could not start playback. Try again.")
+        msg = msgid
+        try:
+            try:
+                from resources.lib import sweettv_text  # type: ignore
+            except ImportError:
+                import sweettv_text  # type: ignore
+            try:
+                import mediastick_lang  # type: ignore
+                sweettv_text.set_language(mediastick_lang.read())
+            except Exception:
+                pass
+            msg = sweettv_text.tr(msgid)
+        except Exception:
+            pass
+        try:
+            xbmcgui.Dialog().notification("SWEET.TV", msg, getattr(xbmcgui, "NOTIFICATION_WARNING", 1), 4000)
+        except Exception:
+            pass
+
     def _start_session(
         self,
         spec: dict,
@@ -401,7 +428,10 @@ class SweetPlayerController(_PlayerBase):
             duration = int(res.get("duration") or 0)
 
         if not res.get("ok"):
-            xbmc.log(f"{LOG} sweetplay open failed ({kind}): {res.get('error')}", xbmc.LOGWARNING)
+            err_code = str(res.get("error") or "service")
+            xbmc.log(f"{LOG} sweetplay open failed ({kind}): {err_code}", xbmc.LOGWARNING)
+            if not is_preview:
+                self._notify_open_error(err_code)
             return False
 
         thumbs = None

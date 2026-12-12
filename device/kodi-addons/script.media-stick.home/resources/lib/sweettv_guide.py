@@ -133,7 +133,8 @@ class Guide:
                 meta, desc = sections.detail_meta_and_desc(detail, card)
                 banner = str(detail.get("banner") or card.banner or card.art or "")
                 art = str(detail.get("poster") or card.art or "")
-                vod_url = str(detail.get("vod_url") or card.play_url or "")
+                detail_avail = detail.get("available") is not False and detail.get("released") is not False
+                vod_url = str(detail.get("vod_url") or (card.play_url if detail_avail else "") or "")
                 pos = int(detail.get("resume") or card.resume_pos or 0)
                 resume_label = words.tr("Continue from {time}").format(time=sections.fmt_mmss(pos)) if pos else ""
                 updated = card._replace(

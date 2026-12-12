@@ -1216,7 +1216,10 @@ class SweetTV(Guide, DigitJump, Shelf, Find, xbmcgui.WindowXML):
             return
         url = card.alt_url if from_start else card.play_url
         if not card.playable or not url:
-            ui.notify(words.tr("This programme has not aired yet."))
+            if card.kind == "movie" and words.tr("Soon") not in (card.meta or ""):
+                ui.notify(words.tr("Not included in your SWEET.TV subscription."))
+            else:
+                ui.notify(words.tr("This programme has not aired yet."))
             return
         if close_detail:
             self._guide_close()

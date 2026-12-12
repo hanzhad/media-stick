@@ -5716,6 +5716,37 @@ class Issue111UiContextAndCmdTests(WindowCase):
             self.assertIsNotNone(window.session)
             self.assertGreater(window.play_at, 0)
 
+    def test_tvod_detail_clears_stale_play_url_and_notifies_subscription(self):
+        Fake.home["media-stick.lang"] = "en"
+        W.set_language("en")
+        write_list(answer(chan(10, "Ten", number=10)))
+        window = self.open()
+        self.assertTrue(wait_for(lambda: window.mode == D.DATA))
+        card = sweettv_app.sections.vod_card(
+            {"id": 18851, "title": "War Dogs", "vod_url": "plugin://plugin.video.sweettv/playvod/18851|null|1000"},
+            "movie",
+        )
+        self.assertTrue(card.play_url)
+        detail = {
+            "ok": True,
+            "id": "vod:18851",
+            "movie_id": "18851",
+            "title": "War Dogs",
+            "year": 2016,
+            "duration": 6840,
+            "available": False,
+            "released": True,
+            "vod_url": "",
+            "seasons": [],
+        }
+        with mock.patch.object(API, "vod_detail", return_value=detail):
+            window._open_detail_modal(card)
+            self.assertTrue(wait_for(lambda: window.modal_card is not None and not window.modal_card.playable))
+        self.assertEqual(window.modal_card.play_url, "")
+        Fake.notes.clear()
+        window._play_card(window.modal_card)
+        self.assertEqual(Fake.notes[-1], "Not included in your SWEET.TV subscription.")
+
 
 if __name__ == "__main__":
     unittest.main()

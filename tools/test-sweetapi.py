@@ -2531,5 +2531,86 @@ class CatalogPaginationAndHeroArtTest(unittest.TestCase):
         self.assertEqual(by_cid["16"]["banner_url"], "")
         self.assertEqual(by_cid["16"]["wide_art"], "")
 
+    def test_tvod_string_availability_info_and_series_leak_in_movies_catalog(self):
+        row = api._other_row(
+            {"type": "Movie", "id": 18851, "text": "Парни со стволами", "availability_info": "Покупка"},
+            "movie",
+            MAP,
+        )
+        self.assertIsNotNone(row)
+        self.assertFalse(row["available"])
+        self.assertFalse(row["playable"])
+        self.assertEqual(row["vod_url"], "")
+
+        def by_tvod(call):
+            if call["url"].endswith("GetMovieInfo.json"):
+                return reply({
+                    "status": "OK",
+                    "movies": [{
+                        "id": 18851,
+                        "title": "Парни со стволами",
+                        "available": False,
+                        "availability_info": "Покупка",
+                        "accessibility_model": "ACCESSIBILITY_MODEL_TVOD",
+                        "external_id_pairs": [{"owner_id": 1000, "preferred": True}],
+                    }],
+                })
+            return reply({"status": "OK"})
+
+        c_tvod, _ = client(by=by_tvod)
+        det = api.vod_detail(18851, client=c_tvod, tr=ENGLISH)
+        self.assertTrue(det["ok"])
+        self.assertFalse(det["available"])
+        self.assertEqual(det["vod_url"], "")
+
+        def by_cat(call):
+            if call["url"].endswith("GetGenreMovies.json"):
+                gid = call["body"]["genre_id"]
+                if gid == 4:
+                    return reply({"status": "OK", "movies": [16162, 39380, 25432, 18851]})
+                if gid == 1:
+                    return reply({"status": "OK", "movies": [39380]})
+                if gid == 3:
+                    return reply({"status": "OK", "movies": []})
+            if call["url"].endswith("GetMovieInfo.json"):
+                return reply({
+                    "status": "OK",
+                    "movies": [
+                        {
+                            "id": 16162,
+                            "title": "Уолтер Митти",
+                            "genres": [4],
+                            "accessibility_model": "ACCESSIBILITY_MODEL_SVOD",
+                            "video_quality": 1,
+                            "available": True,
+                            "external_id_pairs": [{"owner_id": 68, "preferred": True}],
+                        },
+                        {
+                            "id": 25432,
+                            "title": "Гравити Фолз",
+                            "genres": [4, 10],
+                            "accessibility_model": "ACCESSIBILITY_MODEL_SVOD",
+                            "available": True,
+                            "external_id_pairs": [{"owner_id": 68, "preferred": True}],
+                        },
+                        {
+                            "id": 18851,
+                            "title": "Парни со стволами",
+                            "genres": [4],
+                            "accessibility_model": "ACCESSIBILITY_MODEL_TVOD",
+                            "availability_info": "Покупка",
+                            "available": False,
+                            "video_quality": 1,
+                            "external_id_pairs": [{"owner_id": 1000, "preferred": True}],
+                        },
+                    ],
+                })
+            return reply({"status": "OK"})
+
+        c_cat, _ = client(by=by_cat)
+        cat = api.catalog_page("movies", genre_id=4, quality="1080p", client=c_cat)
+        self.assertTrue(cat["ok"])
+        self.assertEqual([x["id"] for x in cat["items"]], [16162])
+
 if __name__ == "__main__":
     unittest.main()

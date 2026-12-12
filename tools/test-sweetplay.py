@@ -1907,6 +1907,39 @@ class TestResidentSweetPlayerControllerAndHomeService(unittest.TestCase):
             },
         )
 
+    def test_open_vod_maps_unavailable_status_and_notifies_non_preview_failures(self):
+        import mediastick_resume as ms_resume
+        import mediastick_signin as signin
+
+        sp, ctrl = self._make_controller()
+        sweettv_player = sys.modules[ctrl.__class__.__module__]
+
+        def fake_unavail(url, headers, payload, timeout):
+            return 200, json.dumps({"status": "UnavailableInSubscription"}).encode("utf-8")
+
+        res = sp.open_vod(18851, owner_id=1000, quality="1080p", bearer="Bearer t", send=fake_unavail)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["error"], "unavailable")
+
+        ctrl._send = fake_unavail
+        with (
+            mock.patch.object(signin, "sweettv_setting", return_value="Bearer test-tok"),
+            mock.patch.object(ms_resume, "read_quality", return_value="1080p"),
+            mock.patch.object(sweettv_player.xbmcgui, "Dialog") as m_dlg,
+        ):
+            ok_vod = ctrl.handle_play(
+                sp.build_play_notify("vod", movie_id="18851", owner_id=1000, title="Парни со стволами")["params"]["data"]
+            )
+            self.assertFalse(ok_vod)
+            self.assertEqual(m_dlg.return_value.notification.call_count, 1)
+
+            m_dlg.return_value.notification.reset_mock()
+            ok_prev = ctrl.handle_play(
+                sp.build_play_notify("live", cid="15", preview=True)["params"]["data"]
+            )
+            self.assertFalse(ok_prev)
+            self.assertEqual(m_dlg.return_value.notification.call_count, 0)
+
 
 class TestKodi21TuningConfig(unittest.TestCase):
     """Kodi 21 image resolution bounds and filecache settings."""
