@@ -1855,7 +1855,7 @@ class AudioDelayTest(unittest.TestCase):
         self.assertEqual(audio, self.AUDIO % (" min-threshold-time=150000000", 250000000))
         self.assertEqual(video, video0)
         self.assertIn("v4l2h264dec ! queue max-size-buffers=1 leaky=downstream ! kmssink sync=false async=false", video)
-        self.assertEqual(miracast.drawer(150)[:miracast.drawer(150).index("gst-launch-1.0")], miracast.AS_MEDIA + ["GST_DEBUG=2,bufferpool:1"])
+        self.assertEqual(miracast.drawer(150)[:miracast.drawer(150).index("gst-launch-1.0")], miracast._as_media() + ["GST_DEBUG=2,bufferpool:1"])
 
     def test_the_file_is_read_when_it_holds_a_number_from_0_to_1000(self):
         saved = miracast.AUDIO_DELAY_MS
@@ -1892,6 +1892,12 @@ class AudioDelayTest(unittest.TestCase):
         self.assertIn("kmssink", video)
         self.assertNotIn("alsasink", video)
         self.assertNotIn("audio_0", video + audio)
+
+    def test_drawer_sets_xdg_runtime_dir_before_gst_launch(self):
+        argv = miracast.drawer()
+        gst_idx = argv.index("gst-launch-1.0")
+        prefix = argv[:gst_idx]
+        self.assertTrue(any(a.startswith("XDG_RUNTIME_DIR=/run/user/") for a in prefix), prefix)
 
 
 class IdrRefreshTest(unittest.TestCase):

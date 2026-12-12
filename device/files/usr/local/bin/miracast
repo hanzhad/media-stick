@@ -47,6 +47,7 @@ import collections
 import fcntl
 import json
 import os
+import pwd
 import re
 import select
 import signal
@@ -95,6 +96,19 @@ DRAW_LOG = RUN + "/miracast-draw.log"   # the drawer's GStreamer warnings and er
 LOG_MAX = 4 << 20
 NAME = os.environ.get("MIRACAST_NAME") or "Media Stick"
 AS_MEDIA = ["setpriv", "--reuid=media", "--regid=media", "--init-groups", "env", "HOME=/home/media"]
+
+
+def _media_runtime_dir() -> str:
+    """Return PipeWire XDG_RUNTIME_DIR for user media, falling back to /run/user/1000."""
+    try:
+        uid = pwd.getpwnam("media").pw_uid
+    except KeyError:
+        uid = 1000
+    return f"/run/user/{uid}"
+
+
+def _as_media() -> list[str]:
+    return list(AS_MEDIA) + [f"XDG_RUNTIME_DIR={_media_runtime_dir()}"]
 
 MICE_PORT = 7250
 RTP_PORT = 19000
@@ -983,7 +997,7 @@ def drawer(audio_delay=0):
         hold = ["min-threshold-time=%d" % (audio_delay * 1000000)]
     hold += ["max-size-buffers=0", "max-size-bytes=0",
              "max-size-time=%d" % ((audio_delay + AUDIO_QUEUE_MS) * 1000000)]
-    return AS_MEDIA + ["GST_DEBUG=2,bufferpool:1"] + [
+    return _as_media() + ["GST_DEBUG=2,bufferpool:1"] + [
         "gst-launch-1.0", "-v",
         "fdsrc", "fd=0", "!", "video/mpegts,systemstream=true", "!", "tsdemux", "name=d",
         "d.", "!", "video/x-h264", "!", "queue", "!", "h264parse",

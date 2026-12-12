@@ -15,6 +15,7 @@ import importlib.util
 import os
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 AIRPLAY = os.path.join(ROOT, "device", "files", "usr", "local", "bin", "airplay")
@@ -86,6 +87,20 @@ class UxPlayArgs(unittest.TestCase):
         self.assertEqual(elements, ["fdsrc", "h264parse", "capssetter", "v4l2h264dec", "queue", "kmssink"])
         self.assertIn("fd=0", launch)
         self.assertIn("caps=video/x-h264,colorimetry=bt709", launch)
+
+    def test_uxplay_env_populates_and_preserves_xdg_runtime_dir(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            env = airplay._uxplay_env()
+            self.assertRegex(env["XDG_RUNTIME_DIR"], r"^/run/user/\d+$")
+            self.assertEqual(env["HOME"], "/home/media")
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/run/user/1234"}, clear=True):
+            env = airplay._uxplay_env()
+            self.assertEqual(env["XDG_RUNTIME_DIR"], "/run/user/1234")
+
+    def test_as_media_includes_xdg_runtime_dir_when_root(self):
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(os, "geteuid", return_value=0):
+            prefix = airplay._as_media()
+            self.assertTrue(any(p.startswith("XDG_RUNTIME_DIR=/run/user/") for p in prefix), prefix)
 
 
 class RelayKeeps(unittest.TestCase):

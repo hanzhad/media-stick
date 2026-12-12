@@ -29,6 +29,7 @@ alone then. While a Windows PC casting through miracast has the screen
 import fcntl
 import json
 import os
+import pwd
 import queue
 import re
 import socket
@@ -72,8 +73,30 @@ AUDIO_BUFFER_US = 40000   # the sound card's buffer: less is closer to the pictu
 AS_MEDIA = ["setpriv", "--reuid=media", "--regid=media", "--init-groups", "env", "HOME=/home/media"]
 
 
+def _media_runtime_dir() -> str:
+    """Return PipeWire XDG_RUNTIME_DIR for user media, falling back safely."""
+    existing = os.environ.get("XDG_RUNTIME_DIR", "").strip()
+    if existing:
+        return existing
+    try:
+        uid = pwd.getpwnam("media").pw_uid
+    except KeyError:
+        uid = os.geteuid() if os.geteuid() != 0 else 1000
+    return f"/run/user/{uid}"
+
+
+def _uxplay_env() -> dict[str, str]:
+    """Return environment dict for uxplay with XDG_RUNTIME_DIR and HOME set."""
+    env = dict(os.environ)
+    env.setdefault("XDG_RUNTIME_DIR", _media_runtime_dir())
+    env.setdefault("HOME", "/home/media")
+    return env
+
+
 def _as_media():
-    return list(AS_MEDIA) if os.geteuid() == 0 else []
+    if os.geteuid() == 0:
+        return list(AS_MEDIA) + [f"XDG_RUNTIME_DIR={_media_runtime_dir()}"]
+    return []
 
 
 def uxplay(fd):
@@ -372,10 +395,11 @@ def main():
             os.remove(stale)
         except FileNotFoundError:
             pass
+    os.environ.setdefault("XDG_RUNTIME_DIR", _media_runtime_dir())
     video_r, video_w = os.pipe()
     roomy(video_w)
     proc = subprocess.Popen(uxplay(video_w), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors="replace", bufsize=1, pass_fds=(video_w,))
+                            text=True, errors="replace", bufsize=1, pass_fds=(video_w,), env=_uxplay_env())
     os.close(video_w)   # UxPlay has it; the read below ends when UxPlay does
     # the boot picture for the 1080p switch made now, not when the first phone is waiting
     threading.Thread(target=splash_pixels, args=(1920, 1080), daemon=True).start()
