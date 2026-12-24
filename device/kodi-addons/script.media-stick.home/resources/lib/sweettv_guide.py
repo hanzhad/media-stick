@@ -77,6 +77,14 @@ class Guide:
         self._publish_ui_context()
 
     def _open_detail_modal(self, card: sections.Card):
+        display_card = card
+        if card.kind == "movie" and not card.playable:
+            notice = words.tr("Not included in your SWEET.TV subscription.")
+            soon = words.tr("Soon")
+            meta = card.meta or ""
+            if notice not in meta and soon not in meta:
+                meta = f"{notice}  ·  {meta}" if meta else notice
+                display_card = card._replace(meta=meta)
         with self._lock:
             self._preview_stop()
             self._cancel_autoplay()
@@ -85,18 +93,18 @@ class Guide:
             self.modal_gen += 1
             gen = self.modal_gen
             self.modal_kind = "detail"
-            self.modal_card = card
+            self.modal_card = display_card
             self.modal_channel = None
             self.modal_return_pos = self._active_grid_pos()
-            self.modal_show_title = card.title
+            self.modal_show_title = display_card.title
             self.modal_rows = []
             self.modal_tabs = []
             self.modal_seasons = []
             self.modal_target_epg = ""
             self._prop("modal", "detail")
             self._prop("guide", "")
-            self._prop("guide_title", card.title)
-            self._sync_hero(card, immediate=True)
+            self._prop("guide_title", display_card.title)
+            self._sync_hero(display_card, immediate=True)
             self._prop("has_guide", "")
             self.getControl(GUIDE).reset()
             self.getControl(SHOW_EPISODES).reset()
@@ -104,12 +112,12 @@ class Guide:
             demo = self.demo
             resume_doc = self.resume_doc
             favs = self.fav_keys
-        self._focus_on(RESUME_BUTTON)
+        self._focus_on(RESUME_BUTTON if display_card.playable else BTN_FAV)
         self._publish_ui_context()
-        if not demo and card.key:
+        if not demo and display_card.key:
             threading.Thread(
                 target=self._load_detail_modal,
-                args=(gen, card, resume_doc, favs),
+                args=(gen, display_card, resume_doc, favs),
                 daemon=True,
             ).start()
 
@@ -121,6 +129,7 @@ class Guide:
             detail = {"ok": False}
         promote = False
         focus_eps = True
+        updated = None
         with self._lock:
             if self._stop.is_set() or gen != self.modal_gen or self.modal_kind != "detail":
                 return
@@ -131,6 +140,14 @@ class Guide:
                 promote = True
             else:
                 meta, desc = sections.detail_meta_and_desc(detail, card)
+                if detail.get("available") is False:
+                    notice = words.tr("Not included in your SWEET.TV subscription.")
+                    if notice not in meta:
+                        meta = f"{notice}  ·  {meta}" if meta else notice
+                elif detail.get("released") is False:
+                    soon = words.tr("Soon")
+                    if soon not in meta:
+                        meta = f"{soon}  ·  {meta}" if meta else soon
                 banner = str(detail.get("banner") or card.banner or card.art or "")
                 art = str(detail.get("poster") or card.art or "")
                 detail_avail = detail.get("available") is not False and detail.get("released") is not False
@@ -156,6 +173,8 @@ class Guide:
                 self._prop("has_guide", "")
         if promote:
             self._focus_on(SHOW_EPISODES if focus_eps else BTN_FAV)
+        elif updated is not None and not updated.playable:
+            self._focus_on(BTN_FAV)
         self._publish_ui_context()
 
     def _apply_show_detail(self, card: sections.Card, detail: dict) -> bool:

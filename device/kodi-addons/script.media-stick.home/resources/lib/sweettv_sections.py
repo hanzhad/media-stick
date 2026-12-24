@@ -280,6 +280,10 @@ def search_card(row, resume_doc=None, favs=()) -> Card:
         meta_parts = [p for p in (time_or_live, str(row.get("channel_name") or ""), subtitle) if p]
     else:
         meta_parts = [p for p in (str(row.get("channel_name") or ""), str(row.get("when") or ""), subtitle) if p]
+    if kind == "movie" and row.get("available") is False:
+        notice = words.tr("Not included in your SWEET.TV subscription.")
+        if notice not in meta_parts:
+            meta_parts.insert(0, notice)
     art_mode = "logo" if kind in ("channel", "programme") else ""
     initials, plate, plate_hi, bg, tint = _palette(title)
     return Card(

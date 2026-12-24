@@ -310,6 +310,8 @@ async function renderVod(b,d){
   if(nu&&r.released!==false){
     const nuLbl=nu.mode==='resume'?'Продолжить С'+nu.season_number+' Э'+nu.episode_number+' с '+tm(nu.resume):('Смотреть С'+(nu.season_number||1)+' Э'+(nu.episode_number||1));
     acts.append(h('button',{class:'wt-btn pri',text:nuLbl,onclick:()=>swPlay({movie_id:mid,episode_id:nu.episode_id,owner_id:nu.owner_id||r.owner_id||0,start:nu.mode==='resume'?nu.resume:0})}));
+  }else if(r.available===false){
+    acts.append(h('button',{class:'wt-btn',disabled:true,text:'Не входит в подписку'}));
   }else if(r.released===false||!r.vod_url){
     acts.append(h('button',{class:'wt-btn',disabled:true,text:'Скоро'}));
   }else{
