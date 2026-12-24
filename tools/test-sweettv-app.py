@@ -5748,5 +5748,129 @@ class Issue111UiContextAndCmdTests(WindowCase):
         self.assertEqual(Fake.notes[-1], "Not included in your SWEET.TV subscription.")
 
 
+class SweetMenuOkAndTvodNoticeTests(WindowCase):
+    def test_menu_ok_on_active_non_search_section_skips_reload_and_focuses_grid(self):
+        write_list(answer(chan(10, "Ten", number=10)))
+        movies = [_sample_movie(500, "Matrix 0"), _sample_movie(501, "Matrix 1")]
+        with mock.patch.object(API, "configuration", return_value=_sample_config()), \
+             mock.patch.object(API, "catalog_page", return_value={"ok": True, "section": "movies", "items": movies, "total": 2}):
+            window = self.open()
+            self.assertTrue(wait_for(lambda: window.mode == D.DATA))
+            window._open_section("movies", sync_menu=True)
+            self.assertTrue(wait_for(lambda: window.section == "movies" and window.mode == D.DATA and len(window.cards) > 0))
+            gen_before = window._section_gen
+            window.getControl(sweettv_app.MENU).selectItem(sweettv_app.sections.SECTION_KEYS.index("movies"))
+            with mock.patch.object(window, "_open_section", wraps=window._open_section) as m_open:
+                window.onClick(sweettv_app.MENU)
+                m_open.assert_not_called()
+            self.assertEqual(window._section_gen, gen_before)
+            self.assertEqual(window.focus, window._grid_id())
+
+    def test_menu_ok_on_active_search_section_still_opens_search_dialog(self):
+        write_list(answer(chan(10, "Ten", number=10)))
+        window = self.open()
+        self.assertTrue(wait_for(lambda: window.mode == D.DATA))
+        window._open_section("search", sync_menu=True)
+        self.assertTrue(wait_for(lambda: window.section == "search"))
+        window.getControl(sweettv_app.MENU).selectItem(sweettv_app.sections.SECTION_KEYS.index("search"))
+        with mock.patch.object(window, "_ask_search") as m_ask, \
+             mock.patch.object(window, "_open_section", wraps=window._open_section) as m_open:
+            window.onClick(sweettv_app.MENU)
+            m_ask.assert_called_once()
+            m_open.assert_not_called()
+
+    def test_open_detail_modal_unplayable_movie_focuses_fav_and_shows_notice(self):
+        Fake.home["media-stick.lang"] = "en"
+        W.set_language("en")
+        write_list(answer(chan(10, "Ten", number=10)))
+        window = self.open()
+        self.assertTrue(wait_for(lambda: window.mode == D.DATA))
+        notice = W.tr("Not included in your SWEET.TV subscription.")
+        unavail = sweettv_app.sections.vod_card({"id": 18851, "title": "War Dogs", "year": 2016, "vod_url": ""}, "movie")
+        unavail = unavail._replace(playable=False, play_url="", meta="2016")
+        with mock.patch.object(sweettv_app.threading, "Thread"):
+            window._open_detail_modal(unavail)
+        self.assertEqual(window.focus, sweettv_app.BTN_FAV)
+        self.assertIn(notice, window.getProperty("hero_meta"))
+
+        soon = W.tr("Soon")
+        unreleased = unavail._replace(meta=f"2027  ·  {soon}")
+        with mock.patch.object(sweettv_app.threading, "Thread"):
+            window._open_detail_modal(unreleased)
+        self.assertEqual(window.focus, sweettv_app.BTN_FAV)
+        self.assertIn(soon, window.getProperty("hero_meta"))
+        self.assertNotIn(notice, window.getProperty("hero_meta"))
+
+    def test_load_detail_modal_unavailable_movie_sets_notice_clears_play_and_moves_focus(self):
+        Fake.home["media-stick.lang"] = "en"
+        W.set_language("en")
+        write_list(answer(chan(10, "Ten", number=10)))
+        window = self.open()
+        self.assertTrue(wait_for(lambda: window.mode == D.DATA))
+        card = sweettv_app.sections.vod_card(
+            {"id": 18851, "title": "War Dogs", "vod_url": "plugin://plugin.video.sweettv/playvod/18851|null|1000"},
+            "movie",
+        )
+        with mock.patch.object(sweettv_app.threading, "Thread"):
+            window._open_detail_modal(card)
+        self.assertEqual(window.focus, sweettv_app.RESUME)
+        detail = {
+            "ok": True,
+            "id": "vod:18851",
+            "movie_id": "18851",
+            "title": "War Dogs",
+            "year": 2016,
+            "duration": 6840,
+            "available": False,
+            "released": True,
+            "vod_url": "",
+            "seasons": [],
+        }
+        with mock.patch.object(API, "vod_detail", return_value=detail):
+            window._load_detail_modal(window.modal_gen, card, window.resume_doc, window.fav_keys)
+        notice = W.tr("Not included in your SWEET.TV subscription.")
+        self.assertIn(notice, window.modal_card.meta)
+        self.assertIn(notice, window.getProperty("hero_meta"))
+        self.assertEqual(window.getProperty("has_play"), "")
+        self.assertEqual(window.focus, sweettv_app.BTN_FAV)
+
+    def test_load_detail_modal_unreleased_movie_includes_soon(self):
+        Fake.home["media-stick.lang"] = "en"
+        W.set_language("en")
+        write_list(answer(chan(10, "Ten", number=10)))
+        window = self.open()
+        self.assertTrue(wait_for(lambda: window.mode == D.DATA))
+        card = sweettv_app.sections.vod_card({"id": 19999, "title": "Future Film", "year": 2027, "vod_url": ""}, "movie")
+        with mock.patch.object(sweettv_app.threading, "Thread"):
+            window._open_detail_modal(card)
+        detail = {
+            "ok": True,
+            "id": "vod:19999",
+            "movie_id": "19999",
+            "title": "Future Film",
+            "year": 2027,
+            "available": True,
+            "released": False,
+            "vod_url": "",
+            "seasons": [],
+        }
+        with mock.patch.object(API, "vod_detail", return_value=detail):
+            window._load_detail_modal(window.modal_gen, card, window.resume_doc, window.fav_keys)
+        soon = W.tr("Soon")
+        self.assertIn(soon, window.modal_card.meta)
+        self.assertIn(soon, window.getProperty("hero_meta"))
+        self.assertNotIn(W.tr("Not included in your SWEET.TV subscription."), window.modal_card.meta)
+
+    def test_search_card_unavailable_movie_includes_subscription_notice(self):
+        Fake.home["media-stick.lang"] = "en"
+        W.set_language("en")
+        card = sweettv_app.sections.search_card(
+            {"kind": "movie", "id": "18851", "title": "War Dogs", "subtitle": "2016", "available": False, "vod_url": ""}
+        )
+        self.assertFalse(card.playable)
+        self.assertEqual(card.play_url, "")
+        self.assertIn(W.tr("Not included in your SWEET.TV subscription."), card.meta)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1613,5 +1613,22 @@ class MobileSweetVodTest(unittest.TestCase):
         self.assertRegex(vod_fn, r"r\.vod_url|r\.released\s*===\s*false")
         self.assertIn("disabled", vod_fn)
 
+    def test_render_vod_unavailable_movie_shows_subscription_notice_button(self):
+        with open(os.path.join(LIB, "panel_watch_sweet_ui.py"), encoding="utf-8") as f:
+            src = f.read()
+        vod_fn = src[src.index("async function renderVod"):src.index("async function renderGuide")]
+        self.assertIn("Не входит в подписку", vod_fn)
+        self.assertIn("Скоро", vod_fn)
+        self.assertRegex(vod_fn, r"r\.available\s*===\s*false")
+        unavail_branch = re.search(
+            r"r\.available\s*===\s*false[\s\S]{0,160}disabled\s*:\s*true[\s\S]{0,80}Не входит в подписку"
+            r"|r\.available\s*===\s*false\s*\?\s*['\"]Не входит в подписку['\"]\s*:\s*['\"]Скоро['\"]",
+            vod_fn,
+        )
+        self.assertIsNotNone(
+            unavail_branch,
+            "renderVod must show disabled 'Не входит в подписку' when r.available === false and keep 'Скоро' otherwise",
+        )
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
