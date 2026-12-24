@@ -1139,7 +1139,8 @@ class SweetTV(Guide, DigitJump, Shelf, Find, xbmcgui.WindowXML):
                     if key == "search" and self.section == "search":
                         self._ask_search()
                         return
-                    self._open_section(key)
+                    if key != self.section:
+                        self._open_section(key)
                     if self.cards:
                         self._focus_on(self._grid_id())
             elif control_id == RESUME:
